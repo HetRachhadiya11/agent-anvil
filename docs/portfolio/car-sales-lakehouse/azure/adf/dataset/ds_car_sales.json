@@ -1,0 +1,15 @@
+{
+  "name": "ds_car_sales",
+  "properties": {
+    "type": "AzureSqlTable",
+    "linkedServiceName": {
+      "referenceName": "ls_sales_sql",
+      "type": "LinkedServiceReference"
+    },
+    "typeProperties": {
+      "schema": "sales_lab",
+      "table": "source_sales"
+    },
+    "schema": []
+  }
+}

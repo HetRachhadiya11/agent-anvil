@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Car sales · Late arrivals</title>
+<style>
+:root{color-scheme:light;--paper:#faf9f5;--ink:#112e38;--text:#476069;--j:#087363;--p:#cff8de;--rule:#ccdad4}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1112px;margin:auto;padding:32px 35px 28px}header{background:var(--ink);color:#fff;padding:29px 34px 31px;border-radius:19px}
+.kicker{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.11em;text-transform:uppercase;color:var(--j)}
+header .kicker{color:#a8eccd}h1,h2{font-family:Georgia,serif;letter-spacing:-.03em;line-height:1.12}
+h1{font-size:clamp(30px,4.7vw,50px);font-weight:normal;margin:15px 0 11px}h2{font-size:24px;margin:4px 0 8px}
+p{margin:0;color:var(--text)}header p{color:#d2e3e6;max-width:800px;font-size:16px}header strong{color:var(--p)}
+.filters{display:flex;gap:20px;align-items:end;padding:23px 0 10px;flex-wrap:wrap}
+label{font-size:13px;font-weight:650;display:flex;flex-direction:column;gap:5px;color:var(--text)}
+select,button{background:white;border:1px solid #9ebbb6;border-radius:7px;color:var(--ink);font:inherit;font-size:15px;min-height:43px;padding:7px 12px;cursor:pointer}
+select{min-width:162px;height:45px;line-height:normal;padding:0 18px 0 11px}button{margin-left:auto;color:var(--j);font-weight:600;background:none}
+button:hover{background:#e2f1e9}button:focus-visible,select:focus-visible{outline:3px solid #ba731b;outline-offset:2px}
+.kpis{display:grid;grid-template-columns:1fr 1fr 1.5fr 1.2fr;margin:13px 0 23px;border-block:1px solid var(--rule);padding:18px 0;gap:12px}
+.kpis span{font-size:14px;display:block;color:var(--text)}.kpis b{font-size:clamp(24px,2.7vw,32px);letter-spacing:-.04em;line-height:1.3}
+#money{color:var(--j)}.cols{display:grid;grid-template-columns:1.1fr 1fr;gap:22px}
+.panel{border:1px solid var(--rule);background:white;border-radius:15px;padding:23px;min-width:0}
+small,.panel p,footer{font-size:14px;color:var(--text)}
+.row{display:grid;gap:12px;grid-template-columns:minmax(68px,100px) 1fr auto;align-items:center;line-height:1.18;font-size:13px;padding:9px 0}
+.row span:first-child{font-weight:600;overflow-wrap:anywhere}.row b{font-weight:550;min-width:101px;text-align:right}
+.track{background:#eff4ef;border-radius:2px;height:14px}.fill{height:100%;background:var(--j);border-radius:2px}
+#ranking{padding-top:12px}
+table{border-collapse:collapse;text-align:right;width:100%;font-size:13px;line-height:1.4;margin:17px 0}
+th,td{padding:9px 3px;border-bottom:1px solid #e3eae7;white-space:nowrap}
+thead{color:var(--text)}th:first-child,td:first-child{text-align:left}
+.note{padding:14px 16px;background:#e6f4ed;margin-top:19px;border-radius:9px;font-size:14px}
+.note strong{display:block;color:#076554;margin-bottom:5px}
+.source{margin-top:20px;font-size:13px;max-width:940px}a{color:#065991}.empty{padding:20px 0}
+@media(max-width:850px){.cols{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.filters{gap:12px}main{padding:20px}.row{grid-template-columns:100px 1fr auto}}
+@media(max-width:550px){main{padding:13px}header,.panel{padding:18px}header p{font-size:14px}header .kicker{font-size:10px}.filters{display:grid;grid-template-columns:1fr 1fr;padding-top:14px}.filters label:first-child{grid-column:1/-1}
+select,button{min-width:0;width:100%;padding:0 7px}button{font-size:14px}h2{font-size:22px}.row{font-size:12px;grid-template-columns:73px 1fr auto;gap:7px}.row b{min-width:87px}.kpis{gap:15px 8px;padding:14px 0;margin:7px 0 17px}.kpis b{font-size:clamp(19px,5.6vw,25px)}.kpis span{font-size:12px}th,td{font-size:12px;padding:9px 1px}.cols{gap:15px}}
+@media(max-width:360px){.kpis b{font-size:17px}th,td{font-size:11px}header,.panel{padding:12px}.row{grid-template-columns:63px 1fr auto}}
+@media print{body{background:white}main{padding:0}button{display:none}.panel,header{break-inside:avoid}*{print-color-adjust:exact}}
+.chooser{position:relative;display:grid;min-width:0;background:white;border-radius:7px}.chooser select{grid-area:1/1;position:relative;z-index:2;opacity:0;width:100%}.selection{position:relative;grid-area:1/1;padding:0 30px 0 10px;display:flex;align-items:center;border-radius:7px;border:1px solid #9ebbb6;font:500 15px/1.3 system-ui;color:var(--ink);pointer-events:none}.selection:after{content:"";position:absolute;right:13px;width:6px;height:6px;border-right:2px solid;border-bottom:2px solid;transform:translateY(-2px) rotate(45deg)}
+.chooser:focus-within{outline:3px solid #ba731b;outline-offset:2px}
+</style></head>
+<body><main>
+<header><div class="kicker">Data engineering lab &nbsp; / &nbsp; 2017–2020</div>
+<h1>Four sales arrived late.</h1>
+<p>Filtering for dates after 31 December 2020 would have missed <strong>10 units and 74,061,297 in revenue</strong>. All four sales happened in May 2020. Compare the reports before and after the second file arrived.</p></header>
+<div class="filters">
+<label>Data included<span class="chooser"><select id="delivery"><option value="both">Both files</option><option value="1">Initial file only</option><option value="2">Late sales only</option></select><span class="selection" id="deliveryLabel" aria-hidden="true"></span></span></label>
+<label>Sale year<span class="chooser"><select id="year"><option value="all">All years</option><option>2017</option><option>2018</option><option>2019</option><option>2020</option></select><span class="selection" id="yearLabel" aria-hidden="true"></span></span></label>
+<button type="button" id="reset">Clear filters</button></div>
+<section aria-label="Selection totals" aria-live="polite" class="kpis">
+<div><span>Sales</span><b id="count"></b></div><div><span>Units sold</span><b id="units"></b></div><div><span>Revenue</span><b id="money"></b></div><div><span>Revenue per unit</span><b id="avg"></b></div>
+</section>
+<div class="cols"><section class="panel"><h2>Revenue by product</h2><p id="top"></p><div id="ranking"></div></section>
+<section class="panel"><h2>Sales by year</h2><p>Years reflect the recorded date of sale.</p>
+<table aria-label="Selected data by calendar year"><thead><tr><th scope="col">Year</th><th scope="col">Sales</th><th scope="col">Units</th><th scope="col">Revenue</th></tr></thead><tbody id="annual"></tbody></table>
+<div class="note"><strong>What the pipeline checked</strong>Across both files, 1,852 of 1,853 records passed. One row dated 29 February 2019 went to a separate review table. Replaying file two left totals unchanged.</div>
+</section></div>
+<footer class="source">Source &nbsp;·&nbsp; <a href="https://github.com/anshlambagit/Azure-DE-Project-Resources/tree/e446bd0267a149f62afb6888ae87e8cc39d3e075/Raw%20Data">Ansh Lamba’s sample sales files</a>. Revenue is shown in source units. Currency and market coverage are unspecified. Product labels come directly from the files, including “Surprise”. A gap in the sample does not establish a change in demand.</footer>
+</main>
+<script>
+"use strict";
+const records=[[1,2017,"Acura",10,22,98116154],[1,2017,"Agrale",4,8,40131544],[1,2017,"Audi",31,62,310815449],[1,2017,"BMW",25,47,233898374],[1,2017,"Buick",3,6,28569542],[1,2017,"Cadillac",19,34,195726871],[1,2017,"Chevrolet",33,71,447353853],[1,2017,"Citro\u00ebn",1,3,22175907],[1,2017,"Dodge",3,7,45405024],[1,2017,"Fiat",2,3,19958749],[1,2017,"Ford",43,80,366122544],[1,2017,"GMC",14,28,170117746],[1,2017,"Honda",35,82,474665265],[1,2017,"Hyundai",31,57,298496707],[1,2017,"Infiniti",3,9,45212259],[1,2017,"Jeep",18,37,202101809],[1,2017,"Kia",13,29,163706946],[1,2017,"Lexus",3,5,20424681],[1,2017,"Lincoln",8,16,91045205],[1,2017,"MG",4,8,59141203],[1,2017,"Mahindra",20,40,175229770],[1,2017,"Maruti Suzuki",23,46,217694657],[1,2017,"Mercedes-Benz",13,29,168700362],[1,2017,"Mitsubishi",5,10,48023869],[1,2017,"Nissan",43,88,427780839],[1,2017,"Peugeot",5,12,63855185],[1,2017,"Ram",4,8,27308134],[1,2017,"Renault",19,38,194469195],[1,2017,"Rivian",2,3,16598235],[1,2017,"Skoda",7,15,52732099],[1,2017,"Subaru",5,11,61957435],[1,2017,"Tata",16,35,156205459],[1,2017,"Tesla",3,5,28555169],[1,2017,"Toyota",38,80,412420405],[1,2017,"Volkswagen",30,59,285340328],[1,2017,"Volvo",1,3,20375646],[1,2018,"Acura",13,23,105597004],[1,2018,"Agrale",8,15,69230945],[1,2018,"Audi",11,20,104828565],[1,2018,"BMW",18,36,198401486],[1,2018,"Buick",2,5,42482067],[1,2018,"Cadillac",19,36,145808457],[1,2018,"Chevrolet",29,58,277552069],[1,2018,"Citro\u00ebn",6,13,53822238],[1,2018,"Dodge",1,1,7543192],[1,2018,"Fiat",2,2,12582656],[1,2018,"Ford",32,58,313771217],[1,2018,"GMC",21,48,266090331],[1,2018,"Honda",27,58,316081617],[1,2018,"Hyundai",39,84,448581437],[1,2018,"Infiniti",3,7,17960382],[1,2018,"Jeep",9,20,84485998],[1,2018,"Kia",11,23,107134846],[1,2018,"Lexus",1,3,29188608],[1,2018,"Lincoln",16,27,101150483],[1,2018,"MG",2,4,25963136],[1,2018,"Mahindra",23,42,180436871],[1,2018,"Maruti Suzuki",49,98,539896136],[1,2018,"Mercedes-Benz",12,21,86692489],[1,2018,"Mitsubishi",4,9,30908861],[1,2018,"Nissan",44,90,479179526],[1,2018,"Peugeot",8,16,95650809],[1,2018,"Ram",2,4,32882061],[1,2018,"Renault",23,46,247055165],[1,2018,"Rivian",8,13,63803601],[1,2018,"Skoda",7,12,57008224],[1,2018,"Subaru",15,32,158948294],[1,2018,"Tata",36,68,314709948],[1,2018,"Tesla",9,21,107486142],[1,2018,"Toyota",40,75,416729576],[1,2018,"Volkswagen",14,30,133024888],[1,2018,"Volvo",1,2,2729702],[1,2019,"Acura",4,8,28456825],[1,2019,"Agrale",3,8,26753933],[1,2019,"Audi",35,71,395547241],[1,2019,"BMW",23,46,264672816],[1,2019,"Buick",1,3,319035],[1,2019,"Cadillac",12,23,122011108],[1,2019,"Chevrolet",16,36,127645743],[1,2019,"Citro\u00ebn",3,9,79681527],[1,2019,"Dodge",2,4,37352962],[1,2019,"Fiat",2,5,29716485],[1,2019,"Ford",35,74,435499933],[1,2019,"GMC",6,13,77986294],[1,2019,"Honda",28,51,245718895],[1,2019,"Hyundai",40,85,407316506],[1,2019,"Infiniti",2,3,7697247],[1,2019,"Jeep",11,28,163499445],[1,2019,"Kia",14,25,119557632],[1,2019,"Lexus",3,6,28300841],[1,2019,"Lincoln",4,10,85767363],[1,2019,"MG",4,7,48707588],[1,2019,"Mahindra",40,85,427723400],[1,2019,"Maruti Suzuki",22,48,212464502],[1,2019,"Mercedes-Benz",10,14,82372073],[1,2019,"Mitsubishi",4,8,42311654],[1,2019,"Nissan",32,66,298255408],[1,2019,"Peugeot",7,15,60084583],[1,2019,"Ram",3,5,21946952],[1,2019,"Renault",26,51,270474368],[1,2019,"Rivian",3,8,42245257],[1,2019,"Skoda",6,13,85107873],[1,2019,"Subaru",8,14,85105636],[1,2019,"Tata",32,70,424345614],[1,2019,"Tesla",9,18,93812325],[1,2019,"Toyota",51,102,459682912],[1,2019,"Volkswagen",20,39,210256520],[1,2019,"Volvo",2,2,9525177],[1,2020,"Acura",3,4,25364161],[1,2020,"Agrale",2,5,37512529],[1,2020,"Audi",29,60,274959362],[1,2020,"BMW",26,53,225718560],[1,2020,"Cadillac",4,10,48428659],[1,2020,"Chevrolet",4,10,64389233],[1,2020,"Citro\u00ebn",2,4,35278630],[1,2020,"Fiat",1,1,7855838],[1,2020,"Ford",12,22,121829840],[1,2020,"GMC",7,11,57704227],[1,2020,"Honda",11,26,157310875],[1,2020,"Hyundai",3,6,25768034],[1,2020,"Jeep",3,7,19236058],[1,2020,"Kia",3,7,35489911],[1,2020,"Lincoln",3,6,29925811],[1,2020,"MG",4,8,25377890],[1,2020,"Mahindra",17,28,178067609],[1,2020,"Maruti Suzuki",9,21,139358291],[1,2020,"Mercedes-Benz",5,13,35091696],[1,2020,"Mitsubishi",5,9,53172993],[1,2020,"Nissan",11,23,128794051],[1,2020,"Peugeot",2,4,27268575],[1,2020,"Renault",9,15,70722199],[1,2020,"Skoda",7,13,63561531],[1,2020,"Tata",18,36,161327537],[1,2020,"Toyota",16,28,174451463],[1,2020,"Volkswagen",6,12,76392805],[1,2020,"Volvo",1,3,16770687],[2,2020,"Jeep",3,7,51688884],[2,2020,"Surprise",1,3,22372413]];
+const byId=id=>document.getElementById(id), number=n=>n.toLocaleString('en-GB',{maximumFractionDigits:0});
+const node=(tag,txt='',cls='')=>{let el=document.createElement(tag);el.textContent=txt;el.className=cls;return el};
+function refresh(){
+ for(const id of ['year','delivery'])byId(id+'Label').textContent=byId(id).selectedOptions[0].textContent;
+ const delivery=byId('delivery').value,y=byId('year').value;
+ const rows=records.filter(r=>(delivery==='both'||r[0]===Number(delivery))&&(y==='all'||r[1]===Number(y)));
+ const totals=[0,0,0],annual=new Map(),prod=new Map();
+ for(const [,yr,name,n,u,r] of rows){
+  if(!annual.has(yr))annual.set(yr,[0,0,0]);
+  [n,u,r].forEach((v,i)=>{totals[i]+=v;annual.get(yr)[i]+=v});
+  prod.set(name,(prod.get(name)||0)+r);
+ }
+ ['count','units','money'].forEach((key,i)=>byId(key).textContent=number(totals[i]));
+ byId('avg').textContent=totals[1]?number(totals[2]/totals[1]):'—';
+ const list=byId('ranking'),t=byId('annual');list.replaceChildren();t.replaceChildren();
+ const leaders=[...prod.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8);
+ byId('top').textContent=leaders.length?'Showing '+leaders.length+' of '+prod.size+' product labels.':'No sales match these filters.';
+ for(const [label,amount] of leaders){
+  let line=node('div','','row'),track=node('div','','track'),fill=node('div','','fill');
+  fill.style.width=(100*amount/leaders[0][1])+'%';track.append(fill);
+  line.append(node('span',label),track,node('b',number(amount)));list.append(line);
+ }
+ for(const [yr,vals] of [...annual].sort((a,b)=>a[0]-b[0])){
+  const tr=node('tr');tr.append(node('th',String(yr)));vals.forEach(n=>tr.append(node('td',number(n))));t.append(tr);
+ }
+ if(!annual.size){const tr=node('tr'),cell=node('td','No matching sales');cell.colSpan=4;tr.append(cell);t.append(tr)}
+}
+for(const key of ['delivery','year'])byId(key).addEventListener('change',refresh);
+byId('reset').addEventListener('click',()=>{byId('delivery').value='both';byId('year').value='all';refresh()});
+refresh();
+</script></body></html>

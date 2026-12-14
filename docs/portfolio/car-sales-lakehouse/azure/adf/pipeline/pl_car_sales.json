@@ -1,0 +1,180 @@
+{
+  "name": "pl_car_sales",
+  "properties": {
+    "concurrency": 1,
+    "parameters": {
+      "targetSchema": {
+        "type": "String"
+      },
+      "notebookPath": {
+        "type": "String",
+        "defaultValue": "/Shared/CarSalesLab"
+      }
+    },
+    "activities": [
+      {
+        "name": "NextBatch",
+        "type": "Lookup",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.01:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 30
+        },
+        "typeProperties": {
+          "firstRowOnly": true,
+          "source": {
+            "type": "AzureSqlSource",
+            "sqlReaderQuery": "SELECT COALESCE(MIN(batch_id),0) AS batch_id FROM [sales_lab].[manifest] WHERE committed_at IS NULL"
+          },
+          "dataset": {
+            "referenceName": "ds_car_sales",
+            "type": "DatasetReference"
+          }
+        }
+      },
+      {
+        "name": "HasData",
+        "type": "IfCondition",
+        "dependsOn": [
+          {
+            "activity": "NextBatch",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "typeProperties": {
+          "expression": {
+            "value": "@greater(int(activity('NextBatch').output.firstRow.batch_id),0)",
+            "type": "Expression"
+          },
+          "ifFalseActivities": [],
+          "ifTrueActivities": [
+            {
+              "name": "StageCSV",
+              "type": "Copy",
+              "dependsOn": [],
+              "policy": {
+                "timeout": "0.01:00:00",
+                "retry": 1,
+                "retryIntervalInSeconds": 30
+              },
+              "inputs": [
+                {
+                  "referenceName": "ds_car_sales",
+                  "type": "DatasetReference"
+                }
+              ],
+              "outputs": [
+                {
+                  "referenceName": "ds_car_landing",
+                  "type": "DatasetReference",
+                  "parameters": {
+                    "batch": {
+                      "value": "@string(activity('NextBatch').output.firstRow.batch_id)",
+                      "type": "Expression"
+                    }
+                  }
+                }
+              ],
+              "typeProperties": {
+                "source": {
+                  "type": "AzureSqlSource",
+                  "sqlReaderQuery": {
+                    "value": "@concat('SELECT [Branch_ID],[Dealer_ID],[Model_ID],[Revenue],[Units_Sold],[Date_ID],[Day],[Month],[Year],[BranchName],[DealerName],[Product_Name] FROM [sales_lab].[source_sales] WHERE [batch_id] = ',string(activity('NextBatch').output.firstRow.batch_id))",
+                    "type": "Expression"
+                  },
+                  "partitionOption": "None"
+                },
+                "sink": {
+                  "type": "DelimitedTextSink",
+                  "storeSettings": {
+                    "type": "AzureBlobFSWriteSettings"
+                  },
+                  "formatSettings": {
+                    "type": "DelimitedTextWriteSettings",
+                    "quoteAllText": true,
+                    "fileExtension": ".csv"
+                  }
+                },
+                "enableStaging": false,
+                "parallelCopies": 1
+              }
+            },
+            {
+              "name": "BuildLake",
+              "type": "DatabricksNotebook",
+              "dependsOn": [
+                {
+                  "activity": "StageCSV",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "linkedServiceName": {
+                "referenceName": "ls_sales_dbx",
+                "type": "LinkedServiceReference"
+              },
+              "policy": {
+                "timeout": "0.01:00:00",
+                "retry": 1,
+                "retryIntervalInSeconds": 30
+              },
+              "typeProperties": {
+                "notebookPath": {
+                  "value": "@pipeline().parameters.notebookPath",
+                  "type": "Expression"
+                },
+                "baseParameters": {
+                  "batch_id": {
+                    "value": "@string(activity('NextBatch').output.firstRow.batch_id)",
+                    "type": "Expression"
+                  },
+                  "target_schema": {
+                    "value": "@pipeline().parameters.targetSchema",
+                    "type": "Expression"
+                  }
+                }
+              }
+            },
+            {
+              "name": "CommitBatch",
+              "type": "SqlServerStoredProcedure",
+              "dependsOn": [
+                {
+                  "activity": "BuildLake",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ],
+              "linkedServiceName": {
+                "referenceName": "ls_sales_sql",
+                "type": "LinkedServiceReference"
+              },
+              "policy": {
+                "timeout": "0.01:00:00",
+                "retry": 1,
+                "retryIntervalInSeconds": 30
+              },
+              "typeProperties": {
+                "storedProcedureName": "[sales_lab].[commit_batch]",
+                "storedProcedureParameters": {
+                  "batch_id": {
+                    "type": "Int32",
+                    "value": {
+                      "value": "@int(activity('NextBatch').output.firstRow.batch_id)",
+                      "type": "Expression"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

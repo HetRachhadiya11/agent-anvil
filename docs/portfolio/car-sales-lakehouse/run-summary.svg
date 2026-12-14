@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="230" viewBox="0 0 1000 230" role="img" aria-labelledby="ttl desc">
+<title id="ttl">Sales accepted after each delivery</title><desc id="desc">The initial load accepted 1,848 sales. The next batch added four sales. The replay added none. All twelve checks passed.</desc>
+<rect width="1000" height="230" rx="18" fill="#112e38"/>
+<g font-family="DejaVu Sans, sans-serif">
+<text x="35" y="38" font-size="15" font-weight="bold" letter-spacing="1.5" fill="#b8efda">CAR SALES   /   LOCAL TEST RUN</text>
+<text x="963" y="38" font-size="17" font-weight="bold" text-anchor="end" fill="#b8efda">12 of 12 checks passed</text>
+<path d="M35 61H965 M339 86V199 M662 86V199" stroke="#42616c" fill="none"/>
+<g transform="translate(35,0)"><text y="103" font-size="20" fill="#cbe2e3">First file</text>
+<text y="157" font-size="47" font-weight="bold" fill="white">1,848</text>
+<text y="192" font-size="16" fill="#b8efda">One invalid date held for review</text></g>
+<g transform="translate(360,0)"><text y="103" font-size="20" fill="#cbe2e3">Second file</text>
+<text y="157" font-size="47" font-weight="bold" fill="white">1,852</text>
+<text y="192" font-size="16" fill="#b8efda">Four late sales included</text></g>
+<g transform="translate(685,0)"><text y="103" font-size="20" fill="#cbe2e3">Second file replayed</text>
+<text y="157" font-size="47" font-weight="bold" fill="white">1,852</text>
+<text y="192" font-size="16" fill="#b8efda">Zero duplicate sales added</text></g></g></svg>

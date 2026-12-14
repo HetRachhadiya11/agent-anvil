@@ -1,0 +1,50 @@
+{
+  "spark": "4.0.1",
+  "runs": [
+    {
+      "state": "committed",
+      "batch_id": 1,
+      "batch_rows": 1849,
+      "quarantined": 1,
+      "missing_dealer_names": 31,
+      "sales": 1848,
+      "unique_sales": 1848,
+      "revenue": 19240884374,
+      "units": 3734
+    },
+    {
+      "state": "committed",
+      "batch_id": 2,
+      "batch_rows": 4,
+      "quarantined": 1,
+      "missing_dealer_names": 31,
+      "sales": 1852,
+      "unique_sales": 1852,
+      "revenue": 19314945671,
+      "units": 3744
+    },
+    {
+      "batch_id": 2,
+      "state": "replay skipped",
+      "inserted": 0,
+      "sales": 1852,
+      "unique_sales": 1852,
+      "revenue": 19314945671,
+      "units": 3744
+    }
+  ],
+  "checks": {
+    "Two committed batches": true,
+    "Initial sales and units": true,
+    "Four additional sales": true,
+    "Incremental amount": true,
+    "Replay changes nothing": true,
+    "Source count": true,
+    "One impossible date": true,
+    "Dealer placeholders": true,
+    "Totals and unique sale IDs": true,
+    "No multiplication or lost facts": true,
+    "Date watermark would miss four sales": true,
+    "Type 2 history for a synthetic rename": true
+  }
+}

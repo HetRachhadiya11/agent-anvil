@@ -55,6 +55,25 @@ These are personal contribution summaries. Employer systems and datasets
 remain internal; they are not presented as independently reproducible public
 projects. [Employment and background](https://orcid.org/0009-0008-9577-2906).
 
+## Car Sales Lakehouse
+
+The four sales in a new delivery all predated the latest recorded sale.
+A date filter would have skipped the entire update. This guided data
+engineering project tracks the arrival of each file separately from its
+transaction dates.
+
+The local PySpark and Delta Lake run accepted 1,852 of 1,853 records.
+It held one impossible date for review and retained 31 sales with missing
+dealer names. Replaying the update added zero duplicates. All 12 pipeline
+checks passed, including reconciliation against the reporting model.
+
+[See the project and sample results](portfolio/car-sales-lakehouse/README.md) ·
+[Open the notebook](portfolio/car-sales-lakehouse/Car_Sales_Lakehouse.ipynb) ·
+[Inspect the tests](portfolio/car-sales-lakehouse/examples/validation.json)
+
+This AI-assisted example uses [Ansh Lamba’s tutorial](https://www.youtube.com/watch?v=6_hXeNg9TJ0)
+and sample data. Its Azure configuration is provided as an undeployed template.
+
 ## How these projects connect
 
 The common thread is turning ambiguous requirements into explicit data and

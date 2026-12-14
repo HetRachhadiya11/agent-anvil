@@ -1,0 +1,32 @@
+{
+  "name": "ds_car_landing",
+  "properties": {
+    "type": "DelimitedText",
+    "linkedServiceName": {
+      "referenceName": "ls_sales_storage",
+      "type": "LinkedServiceReference"
+    },
+    "parameters": {
+      "batch": {
+        "type": "String"
+      }
+    },
+    "typeProperties": {
+      "location": {
+        "type": "AzureBlobFSLocation",
+        "fileSystem": "sales-lab",
+        "folderPath": "landing",
+        "fileName": {
+          "value": "@concat('sales_',dataset().batch,'.csv')",
+          "type": "Expression"
+        }
+      },
+      "columnDelimiter": ",",
+      "quoteChar": "\"",
+      "escapeChar": "\"",
+      "firstRowAsHeader": true,
+      "encodingName": "UTF-8"
+    },
+    "schema": []
+  }
+}
