@@ -1,0 +1,23 @@
+{
+  "mode": "Local HTTP backends, simulated zones and Moto DynamoDB",
+  "healthy": {
+    "local-a/web-a": 6,
+    "local-b/web-b": 6
+  },
+  "one_backend_unhealthy": {
+    "local-b/web-b": 12
+  },
+  "both_unhealthy_http": 503,
+  "restored": {
+    "local-a/web-a": 6,
+    "local-b/web-b": 6
+  },
+  "users": [
+    "POST 201",
+    "GET 200",
+    "PUT 200",
+    "GET 200",
+    "DELETE 204",
+    "GET 404"
+  ]
+}

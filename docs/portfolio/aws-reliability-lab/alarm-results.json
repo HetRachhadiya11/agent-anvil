@@ -1,0 +1,77 @@
+{
+  "mode": "Local threshold simulation, mock SNS to mock SQS",
+  "alarms": {
+    "HighCpu": {
+      "synthetic_points": [
+        44,
+        70,
+        74,
+        81,
+        52
+      ],
+      "received": [
+        {
+          "minute": 4,
+          "state": "ALARM"
+        },
+        {
+          "minute": 5,
+          "state": "OK"
+        }
+      ]
+    },
+    "ReducedCapacity": {
+      "synthetic_points": [
+        2,
+        2,
+        1,
+        1,
+        2
+      ],
+      "received": [
+        {
+          "minute": 4,
+          "state": "ALARM"
+        },
+        {
+          "minute": 5,
+          "state": "OK"
+        }
+      ]
+    },
+    "BalancerErrors": {
+      "synthetic_points": [
+        0,
+        1,
+        0
+      ],
+      "received": [
+        {
+          "minute": 2,
+          "state": "ALARM"
+        },
+        {
+          "minute": 3,
+          "state": "OK"
+        }
+      ]
+    },
+    "TargetErrors": {
+      "synthetic_points": [
+        0,
+        3,
+        0
+      ],
+      "received": [
+        {
+          "minute": 2,
+          "state": "ALARM"
+        },
+        {
+          "minute": 3,
+          "state": "OK"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,5 @@
+boto3==1.45.0
+cfn-lint==1.63.0
+moto[dynamodb,sns,sqs]==5.2.7
+PyYAML==6.0.5
+requests==2.34.2

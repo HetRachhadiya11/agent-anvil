@@ -1,0 +1,28 @@
+test_ambiguous_or_missing_query (test_lab.Requests.test_ambiguous_or_missing_query) ... ok
+test_base64 (test_lab.Requests.test_base64) ... ok
+test_dashboard_and_health (test_lab.Requests.test_dashboard_and_health) ... ok
+test_duplicate_cannot_overwrite (test_lab.Requests.test_duplicate_cannot_overwrite) ... ok
+test_error_redaction (test_lab.Requests.test_error_redaction) ... ok
+test_invalid_body (test_lab.Requests.test_invalid_body) ... ok
+test_lifecycle (test_lab.Requests.test_lifecycle) ... ok
+test_local_origin_restriction (test_lab.Requests.test_local_origin_restriction) ... ok
+test_missing_delete (test_lab.Requests.test_missing_delete) ... ok
+test_preflight (test_lab.Requests.test_preflight) ... ok
+test_unrecognised_verb (test_lab.Requests.test_unrecognised_verb) ... ok
+test_update_cannot_create (test_lab.Requests.test_update_cannot_create) ... ok
+test_validation (test_lab.Requests.test_validation) ... ok
+test_alarm_delivery (test_lab.Template.test_alarm_delivery) ... ok
+test_az_routing (test_lab.Template.test_az_routing) ... ok
+test_bootstrap (test_lab.Template.test_bootstrap) ... ok
+test_database_permissions (test_lab.Template.test_database_permissions) ... ok
+test_no_direct_instance_ingress (test_lab.Template.test_no_direct_instance_ingress) ... ok
+test_rebuild (test_lab.Template.test_rebuild) ... ok
+test_rest_auth (test_lab.Template.test_rest_auth) ... ok
+test_routing_outage_and_recovery (test_lab.Template.test_routing_outage_and_recovery) ... ok
+test_scaling (test_lab.Template.test_scaling) ... ok
+test_threshold_edge (test_lab.Template.test_threshold_edge) ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 1.181s
+
+OK

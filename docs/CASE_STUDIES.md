@@ -55,6 +55,23 @@ These are personal contribution summaries. Employer systems and datasets
 remain internal; they are not presented as independently reproducible public
 projects. [Employment and background](https://orcid.org/0009-0008-9577-2906).
 
+## AWS Reliability Lab
+
+A healthy response can hide a loss of redundancy. In a two-node local
+exercise, all 12 requests still succeeded when one backend stopped serving
+traffic. When both nodes were unavailable the router returned HTTP 503.
+Restoring them produced six responses from each.
+
+This guided, AI-assisted project combines an EC2 Auto Scaling web tier,
+a Python Lambda and DynamoDB API, and CloudWatch alarms with SNS notifications.
+The CloudFormation template passed static validation for London. All 23 local
+tests passed, using synthetic data and mocked AWS services. Live deployment
+and email delivery remain unverified.
+
+[Explore the lab](portfolio/aws-reliability-lab/README.md) ·
+[Inspect the tests](portfolio/aws-reliability-lab/test-results.txt) ·
+[Review the infrastructure](portfolio/aws-reliability-lab/lab.yaml)
+
 ## Car Sales Lakehouse
 
 The four sales in a new delivery all predated the latest recorded sale.

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><title>AWS Reliability Lab · Routing probe</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f6;color:#152e36;font:16px/1.46 system-ui,sans-serif}
+main{max-width:1050px;margin:auto;padding:0 30px 30px}header,.between,.key{display:flex;align-items:center;justify-content:space-between;gap:18px}
+header{padding:26px 0;border-bottom:1px solid #cdd9d8}.logo{display:flex;align-items:center;gap:12px;font-size:19px;letter-spacing:-.5px;font-weight:720}
+.mono,code,.tag,.axis,.flag{font:12px/1.5 ui-monospace,Consolas,monospace;letter-spacing:.06em}
+.tag{border:1px solid #b6cdcf;border-radius:40px;padding:5px 12px;text-transform:uppercase;letter-spacing:.12em}
+h1{font-size:clamp(30px,5.1vw,52px);line-height:1.08;letter-spacing:-.052em;margin:0 0 12px}
+p{margin:0;color:#4a646b}article{padding:44px 0 32px}button{font:inherit;font-weight:630;white-space:nowrap;display:flex;gap:13px;align-items:center;background:#006557;color:white;border:none;border-radius:10px;padding:14px 21px;cursor:pointer}
+button:hover{background:#004b40}button:focus-visible{outline:4px solid #e3a144}button:disabled{opacity:.65}
+section{background:#fff;border:1px solid #d7e1e0;border-radius:18px;padding:28px 32px;margin-bottom:18px}
+h2{font-size:19px;font-weight:680;letter-spacing:-.02em;margin:0}
+.status{font-size:14px;color:#0b745d;display:flex;align-items:center;gap:8px}.status:before{content:'';border-radius:100%;width:9px;height:9px;background:currentColor}.warn{color:#a23514}
+#samples,.axis{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:7px;text-align:center}.axis{color:#63787e;margin-top:9px}
+#samples{margin-top:24px}.slot{border-radius:6px;background:#edf1f1;height:74px;display:grid;place-items:center;font-size:17px;font-weight:700}
+.node0{background:#147765;color:white}.node1{background:#264875;color:white}.node2{background:#795c9d;color:white}.node3{background:#eab551;color:#152e36}.error{background:#b73519;color:white}
+#nodes{margin-top:9px}.row{display:grid;grid-template-columns:42px 1fr 1fr 1fr 60px;align-items:center;gap:14px;padding:16px 0;border-top:1px solid #e1e8e7}.row:last-child{padding-bottom:3px}
+.row .slot{height:36px;width:36px}.row span{font-size:14px}.row b{text-align:right;font-size:17px}.row code{font-size:14px;letter-spacing:0}.bar{height:7px;border-radius:10px;background:#eaf0f0;overflow:hidden}.bar div{height:100%}
+aside{font-size:14px;color:#546c70;max-width:790px;padding:4px 2px 0}.flag{color:#116853;display:block;margin-bottom:9px;text-transform:uppercase;letter-spacing:.13em}
+@media(max-width:690px){main{padding:0 16px 20px}header{padding:19px 0}.logo{font-size:16px;gap:6px}.tag{font-size:10px;letter-spacing:.01em;padding:4px 6px}article{padding:28px 0 18px}article.between{align-items:start;flex-direction:column}section{padding:18px 14px}.slot{height:49px;font-size:14px}#samples,.axis{gap:3px}.axis{font-size:10px}.row{grid-template-columns:30px 1fr 1fr 35px;gap:7px}.row code,.row span{font-size:11px}.row .slot{width:29px;height:29px}.row .bar{display:none}.row b{font-size:14px}.status{font-size:12px}h2{font-size:16px}aside{font-size:13px}}
+</style>
+</head>
+<body><main>
+<header><div class="logo"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#14393f"/><path d="M6 17h5l3-9 5 16 3-9h4" fill="none" stroke="#74edd1" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>AWS Reliability Lab</div><div class="tag" id="mode">Connecting</div></header>
+<article class="between"><div><span class="flag">Web tier / Routing probe</span><h1>Which node answered?</h1><p>Follow 12 uncached requests through the load balancer.</p></div>
+<button id="run">Run probe <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></article>
+<section><div class="between"><h2>Request sequence</h2><div class="status" id="status" role="status">Waiting</div></div>
+<div id="samples"></div><div class="axis" id="axis" aria-hidden="true"></div></section>
+<section><div class="between"><h2>Observed backends</h2><span id="total" class="mono"></span></div><div id="nodes"></div></section>
+<aside id="note"></aside>
+<script>
+const el=id=>document.getElementById(id), count=12;
+const make=(type,cls,txt)=>{const n=document.createElement(type);n.className=cls;n.textContent=txt;return n};
+for(let i=1;i<=count;i++)el('axis').append(make('span','',String(i).padStart(2,'0')));
+async function sample(){
+  const nodes=new Map(),zones=new Set(),env=new Set();let success=0;
+  el('run').disabled=true;el('status').className='status';el('status').textContent='Probing';
+  el('samples').replaceChildren();el('nodes').replaceChildren();el('total').textContent='';el('note').textContent='';
+  const slots=Array.from({length:count},()=>make('div','slot','·'));
+  el('samples').append(...slots);
+  for(const [i,slot] of slots.entries()){
+    try{
+      const result=await fetch('/health.json?probe='+Date.now()+'-'+i,{cache:'no-store',signal:AbortSignal.timeout(3500)});
+      if(!result.ok)throw Error();
+      const {node,zone,environment}=await result.json();
+      if(!node||!zone||!['Local demo','AWS EC2'].includes(environment))throw Error();
+      env.add(environment);zones.add(zone);
+      if(!nodes.has(node))nodes.set(node,{i:nodes.size,zone,hits:0});
+      const row=nodes.get(node);row.hits++;success++;
+      slot.className='slot node'+row.i%4;slot.textContent=String.fromCharCode(65+row.i);
+      slot.title='Request '+(i+1)+' · '+node+' · '+zone;
+    }catch{slot.textContent='×';slot.className='slot error';slot.title='Request '+(i+1)+' failed'}
+  }
+  for(const [id,row] of nodes){
+    const line=make('div','row',''),css='node'+row.i%4,bar=make('div','bar',''),fill=make('div',css,'');
+    fill.style.width=(100*row.hits/count)+'%';bar.append(fill);
+    line.append(make('div','slot '+css,String.fromCharCode(65+row.i)),make('code','',id),make('span','',row.zone),bar,make('b','',row.hits+'/'+count));el('nodes').append(line);
+  }
+  el('mode').textContent=[...env].join(' + ')||'Unknown';
+  el('status').textContent=success+' / '+count+' successful';
+  if(success<count)el('status').classList.add('warn');
+  el('total').textContent=zones.size+(zones.size===1?' ZONE':' ZONES');
+  const local=env.has('Local demo')?'Local demo uses two loopback servers and simulated zones. ':'';
+  el('note').textContent=local+(success?'These counts show which nodes replied to this sample. A short probe cannot establish long-term availability.':'No backend replied. Check the health endpoint and routing.');
+  el('run').disabled=false
+}
+el('run').addEventListener('click',sample);sample()
+</script>
+</main></body></html>

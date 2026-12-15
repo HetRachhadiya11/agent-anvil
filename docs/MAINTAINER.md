@@ -19,6 +19,7 @@ machine learning (ML) and cloud data architecture.
 | --- | --- | --- |
 | Business intelligence at Curo Group | SQL workflow logic, data-quality checks, API investigation and reporting for governance, HR and operations | [Contribution overview](CASE_STUDIES.md#curo-group-business-intelligence-and-data-quality); internal systems and datasets remain private |
 | Shubh Lam website and staff portal | Voluntary development of a B2B catalogue and staff workflows for visit records, follow-ups, location capture and controlled access | [Case study](CASE_STUDIES.md#shubh-lam-b2b-catalogue-and-staff-workflows) · [Public website](https://shubhlam.com/) |
+| AWS Reliability Lab | Tested failover, conditional API writes and simulated monitoring. All 23 local tests passed. | [Project](portfolio/aws-reliability-lab/README.md) · [Routing probe](portfolio/aws-reliability-lab/preview.png) |
 | Car Sales Lakehouse | Guided PySpark and Delta Lake project on late sales, duplicate prevention and data quality. All 12 local checks passed. | [Project](portfolio/car-sales-lakehouse/README.md) · [Notebook](portfolio/car-sales-lakehouse/Car_Sales_Lakehouse.ipynb) |
 | Cloud data architecture research | AWS/Azure analytics designs covering ingestion, transformations, medallion layers, metadata, lineage and CI/CD | [Research overview](#research) |
 | Agent Anvil | Python regression-testing framework for tool-using agents, with versioned traces, deterministic assertions and automated CI checks | [Code and quick start](../README.md) · [Verification](../VERIFICATION.md) |

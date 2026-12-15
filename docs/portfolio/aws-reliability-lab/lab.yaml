@@ -1,0 +1,890 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: AWS Reliability Lab - synthetic data only. Two NAT gateways incur charges.
+Parameters:
+  Ami:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+  ViewerCidr:
+    Type: String
+    Description: Only this IPv4 /32 can see the probe.
+    AllowedPattern: ^(?:[0-9]{1,3}\.){3}[0-9]{1,3}/32$
+  AlertEmail:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: Optional. Confirm the SNS invitation to receive alarms.
+Conditions:
+  Notify:
+    Fn::Not:
+    - Fn::Equals:
+      - Ref: AlertEmail
+      - ''
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+  Internet:
+    Type: AWS::EC2::InternetGateway
+    Properties: {}
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      InternetGatewayId:
+        Ref: Internet
+      VpcId:
+        Ref: Vpc
+  PublicRoutes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId:
+        Ref: Vpc
+  PublicRoutesDefault:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId:
+        Ref: PublicRoutes
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId:
+        Ref: Internet
+    DependsOn: GatewayAttachment
+  PublicA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      CidrBlock: 10.0.1.0/24
+      MapPublicIpOnLaunch: false
+      AvailabilityZone:
+        Fn::Select:
+        - 0
+        - Fn::GetAZs: ''
+  PublicALink:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: PublicA
+      RouteTableId:
+        Ref: PublicRoutes
+  PrivateA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      CidrBlock: 10.0.3.0/24
+      MapPublicIpOnLaunch: false
+      AvailabilityZone:
+        Fn::Select:
+        - 0
+        - Fn::GetAZs: ''
+  PrivateALink:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: PrivateA
+      RouteTableId:
+        Ref: RoutesA
+  EipA:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+    DependsOn: GatewayAttachment
+  NatA:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      SubnetId:
+        Ref: PublicA
+      AllocationId:
+        Fn::GetAtt:
+        - EipA
+        - AllocationId
+  RoutesA:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId:
+        Ref: Vpc
+  RoutesADefault:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId:
+        Ref: RoutesA
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId:
+        Ref: NatA
+    DependsOn: GatewayAttachment
+  PublicB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      CidrBlock: 10.0.2.0/24
+      MapPublicIpOnLaunch: false
+      AvailabilityZone:
+        Fn::Select:
+        - 1
+        - Fn::GetAZs: ''
+  PublicBLink:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: PublicB
+      RouteTableId:
+        Ref: PublicRoutes
+  PrivateB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      CidrBlock: 10.0.4.0/24
+      MapPublicIpOnLaunch: false
+      AvailabilityZone:
+        Fn::Select:
+        - 1
+        - Fn::GetAZs: ''
+  PrivateBLink:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: PrivateB
+      RouteTableId:
+        Ref: RoutesB
+  EipB:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+    DependsOn: GatewayAttachment
+  NatB:
+    Type: AWS::EC2::NatGateway
+    Properties:
+      SubnetId:
+        Ref: PublicB
+      AllocationId:
+        Fn::GetAtt:
+        - EipB
+        - AllocationId
+  RoutesB:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId:
+        Ref: Vpc
+  RoutesBDefault:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId:
+        Ref: RoutesB
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId:
+        Ref: NatB
+    DependsOn: GatewayAttachment
+  FrontDoor:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Read-only HTTP probe from the selected client address
+      VpcId:
+        Ref: Vpc
+      SecurityGroupIngress:
+      - IpProtocol: tcp
+        FromPort: 80
+        ToPort: 80
+        CidrIp:
+          Ref: ViewerCidr
+      SecurityGroupEgress:
+      - IpProtocol: tcp
+        FromPort: 80
+        ToPort: 80
+        CidrIp: 10.0.0.0/16
+  Backends:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: HTTP only from the load balancer
+      VpcId:
+        Ref: Vpc
+      SecurityGroupIngress:
+      - IpProtocol: tcp
+        FromPort: 80
+        ToPort: 80
+        SourceSecurityGroupId:
+          Ref: FrontDoor
+      SecurityGroupEgress:
+      - IpProtocol: tcp
+        FromPort: 443
+        ToPort: 443
+        CidrIp: 0.0.0.0/0
+  Balancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Type: application
+      Scheme: internet-facing
+      Subnets:
+      - Ref: PublicA
+      - Ref: PublicB
+      SecurityGroups:
+      - Ref: FrontDoor
+      LoadBalancerAttributes:
+      - Key: routing.http.drop_invalid_header_fields.enabled
+        Value: 'true'
+    DependsOn:
+    - GatewayAttachment
+    - PublicALink
+    - PublicBLink
+    - PublicRoutesDefault
+  WebTargets:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId:
+        Ref: Vpc
+      Protocol: HTTP
+      Port: 80
+      TargetType: instance
+      HealthCheckPath: /health.json
+      HealthCheckIntervalSeconds: 15
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 2
+      Matcher:
+        HttpCode: '200'
+      TargetGroupAttributes:
+      - Key: deregistration_delay.timeout_seconds
+        Value: '20'
+  Listen:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn:
+        Ref: Balancer
+      Port: 80
+      Protocol: HTTP
+      DefaultActions:
+      - Type: forward
+        TargetGroupArn:
+          Ref: WebTargets
+  AppLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 7
+  NodeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: ec2.amazonaws.com
+          Action: sts:AssumeRole
+      Policies:
+      - PolicyName: LabAccess
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action:
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+            - logs:DescribeLogStreams
+            Resource:
+              Fn::GetAtt:
+              - AppLogs
+              - Arn
+          - Effect: Allow
+            Action: cloudwatch:PutMetricData
+            Resource: '*'
+            Condition:
+              StringEquals:
+                cloudwatch:namespace: ReliabilityLab
+  NodeProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+      - Ref: NodeRole
+  Launch:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        InstanceType: t3.micro
+        ImageId:
+          Ref: Ami
+        CreditSpecification:
+          CpuCredits: standard
+        SecurityGroupIds:
+        - Ref: Backends
+        IamInstanceProfile:
+          Arn:
+            Fn::GetAtt:
+            - NodeProfile
+            - Arn
+        MetadataOptions:
+          HttpTokens: required
+          HttpEndpoint: enabled
+          HttpPutResponseHopLimit: 1
+        BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: 8
+            DeleteOnTermination: true
+            Encrypted: true
+        Monitoring:
+          Enabled: true
+        UserData:
+          Fn::Base64:
+            Fn::Sub: |
+              #!/bin/bash
+              set -euo pipefail
+              dnf -y install aws-cfn-bootstrap
+              trap 'code=$?; /opt/aws/bin/cfn-signal -e "$code" --stack "${AWS::StackName}" --resource Fleet --region "${AWS::Region}"' EXIT
+              dnf -y install httpd amazon-cloudwatch-agent
+              token=$(curl -fsS --max-time 5 -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 120' http://169.254.169.254/latest/api/token)
+              metadata() {
+                  curl -fsS --max-time 5 -H "X-aws-ec2-metadata-token: $token" "http://169.254.169.254/latest/meta-data/$1"
+              }
+              node=$(metadata instance-id | sha256sum | cut -c1-8)
+              zone=$(metadata placement/availability-zone)
+              unset token
+              printf '{"node":"web-%s","zone":"%s","environment":"AWS EC2"}\n' "$node" "$zone" >/var/www/html/health.json
+              echo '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' | base64 -d | gzip -dc >/var/www/html/index.html
+              cat >/etc/httpd/conf.d/lab.conf <<'CONF'
+              ServerTokens Prod
+              ServerSignature Off
+              Header always set Cache-Control "no-store"
+              Header always set X-Content-Type-Options "nosniff"
+              Header always set X-Frame-Options "DENY"
+              <Directory "/var/www/html">
+                  Options -Indexes
+              </Directory>
+              CONF
+              apachectl configtest
+              systemctl enable --now httpd
+              curl -fsS http://127.0.0.1/health.json
+              cat >/opt/aws/amazon-cloudwatch-agent/etc/lab.json <<'CONF'
+              {
+                "agent": {"metrics_collection_interval": 60},
+                "metrics": {
+                  "namespace": "ReliabilityLab",
+                  "metrics_collected": {
+                    "mem": {"measurement": ["mem_used_percent"]},
+                    "disk": {"measurement": ["used_percent"], "resources": ["/"]},
+                    "net": {"measurement": ["bytes_sent", "bytes_recv"], "resources": ["*"]},
+                    "cpu": {"measurement": ["usage_user", "usage_system"], "totalcpu": true}
+                  }
+                },
+                "logs": {"logs_collected": {"files": {"collect_list": [
+                  {"file_path": "/var/log/httpd/access_log", "log_group_name": "${AppLogs}", "log_stream_name": "{instance_id}/access"},
+                  {"file_path": "/var/log/httpd/error_log", "log_group_name": "${AppLogs}", "log_stream_name": "{instance_id}/error"},
+                  {"file_path": "/var/log/cloud-init-output.log", "log_group_name": "${AppLogs}", "log_stream_name": "{instance_id}/bootstrap"}
+                ]}}}
+              }
+              CONF
+              /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -c file:/opt/aws/amazon-cloudwatch-agent/etc/lab.json -s
+              systemctl is-active --quiet amazon-cloudwatch-agent
+  Fleet:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      LaunchTemplate:
+        LaunchTemplateId:
+          Ref: Launch
+        Version:
+          Fn::GetAtt:
+          - Launch
+          - LatestVersionNumber
+      MinSize: '2'
+      MaxSize: '4'
+      DesiredCapacity: '2'
+      VPCZoneIdentifier:
+      - Ref: PrivateA
+      - Ref: PrivateB
+      TargetGroupARNs:
+      - Ref: WebTargets
+      HealthCheckType: ELB
+      HealthCheckGracePeriod: 360
+      DefaultInstanceWarmup: 180
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-web
+        PropagateAtLaunch: true
+    DependsOn:
+    - PublicRoutesDefault
+    - PublicALink
+    - PrivateALink
+    - RoutesADefault
+    - PublicBLink
+    - PrivateBLink
+    - RoutesBDefault
+    - Listen
+    CreationPolicy:
+      ResourceSignal:
+        Count: 2
+        Timeout: PT12M
+    UpdatePolicy:
+      AutoScalingRollingUpdate:
+        MaxBatchSize: 1
+        MinInstancesInService: 2
+        WaitOnResourceSignals: true
+        PauseTime: PT12M
+  Scale:
+    Type: AWS::AutoScaling::ScalingPolicy
+    Properties:
+      AutoScalingGroupName:
+        Ref: Fleet
+      PolicyType: TargetTrackingScaling
+      TargetTrackingConfiguration:
+        PredefinedMetricSpecification:
+          PredefinedMetricType: ASGAverageCPUUtilization
+        TargetValue: 55.0
+  Users:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      SSESpecification:
+        SSEEnabled: true
+      AttributeDefinitions:
+      - AttributeName: id
+        AttributeType: S
+      KeySchema:
+      - AttributeName: id
+        KeyType: HASH
+  FunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: lambda.amazonaws.com
+          Action: sts:AssumeRole
+      Policies:
+      - PolicyName: LabAccess
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action:
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+            Resource:
+              Fn::GetAtt:
+              - ApiLogs
+              - Arn
+          - Effect: Allow
+            Action:
+            - dynamodb:PutItem
+            - dynamodb:GetItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+            Resource:
+              Fn::GetAtt:
+              - Users
+              - Arn
+  Handler:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: python3.12
+      Handler: index.lambda_handler
+      Role:
+        Fn::GetAtt:
+        - FunctionRole
+        - Arn
+      Timeout: 10
+      MemorySize: 256
+      Code:
+        ZipFile: |
+          """API Gateway REST v1 Lambda handler. Use synthetic data only."""
+          import base64
+          import binascii
+          import json
+          import logging
+          import os
+          import re
+          from functools import lru_cache
+
+          import boto3
+          from botocore.exceptions import BotoCoreError, ClientError
+
+          ID = re.compile(r"[a-zA-Z0-9_-]{1,64}")
+          METHODS = ("POST", "GET", "PUT", "DELETE", "OPTIONS")
+
+
+          @lru_cache(maxsize=1)
+          def table():
+              return boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
+
+
+          def response(status, data=None):
+              return {
+                  "statusCode": status,
+                  "headers": {
+                      "Content-Type": "application/json",
+                      "Cache-Control": "no-store",
+                      "Access-Control-Allow-Origin": os.environ["ORIGIN"],
+                      "Access-Control-Allow-Methods": ", ".join(METHODS),
+                      "Access-Control-Allow-Headers": (
+                          "Content-Type,Authorization,X-Amz-Date,X-Amz-Security-Token,"
+                          "X-Amz-Content-Sha256,X-Amz-User-Agent"
+                      ),
+                  },
+                  "body": "" if data is None else json.dumps(data, ensure_ascii=True),
+              }
+
+
+          def parse(event, method):
+              if method in ("GET", "DELETE"):
+                  data = event.get("queryStringParameters") or {}
+                  multi = event.get("multiValueQueryStringParameters") or {}
+                  if len(multi.get("id", [])) > 1:
+                      raise ValueError
+              else:
+                  raw = event.get("body")
+                  if not isinstance(raw, str) or len(raw) > 12000:
+                      raise ValueError
+                  if event.get("isBase64Encoded"):
+                      raw = base64.b64decode(raw, validate=True).decode("utf-8")
+                  data = json.loads(raw)
+                  required = {"id", "info", "name"} if method == "POST" else {"id", "info"}
+                  if not isinstance(data, dict) or set(data) != required:
+                      raise ValueError
+                  for key in required - {"id"}:
+                      value = data[key]
+                      if not isinstance(value, str) or not value.strip():
+                          raise ValueError
+                      if len(value.encode("utf-8")) > (128 if key == "name" else 1024):
+                          raise ValueError
+              if not isinstance(data, dict) or not isinstance(data.get("id"), str):
+                  raise ValueError
+              if not ID.fullmatch(data["id"]):
+                  raise ValueError
+              return data
+
+
+          def lambda_handler(event, context):
+              method = event.get("httpMethod")
+              if method == "OPTIONS":
+                  return response(204)
+              if method not in METHODS:
+                  return response(405, {"error": "Unsupported method"})
+              try:
+                  data = parse(event, method)
+              except (ValueError, TypeError, binascii.Error, RecursionError):
+                  return response(400, {"error": "Invalid user ID or request body"})
+
+              key = {"id": data["id"]}
+              missing = {"error": "User not found"}
+              try:
+                  users = table()
+                  if method == "POST":
+                      users.put_item(Item=data, ConditionExpression="attribute_not_exists(id)")
+                      return response(201, data)
+                  if method == "GET":
+                      item = users.get_item(Key=key, ConsistentRead=True).get("Item")
+                      return response(200, item) if item else response(404, missing)
+                  if method == "PUT":
+                      result = users.update_item(
+                          Key=key, ConditionExpression="attribute_exists(id)",
+                          UpdateExpression="SET #field = :value",
+                          ExpressionAttributeNames={"#field": "info"},
+                          ExpressionAttributeValues={":value": data["info"]},
+                          ReturnValues="ALL_NEW",
+                      )
+                      return response(200, result["Attributes"])
+                  users.delete_item(Key=key, ConditionExpression="attribute_exists(id)")
+                  return response(204)
+              except ClientError as exc:
+                  code = exc.response["Error"]["Code"]
+                  if code == "ConditionalCheckFailedException":
+                      if method == "POST":
+                          return response(409, {"error": "ID already exists"})
+                      return response(404, missing)
+                  logging.error("Storage request failed (%s)", code)
+              except BotoCoreError:
+                  logging.error("Storage connection failed")
+              return response(503, {"error": "Storage unavailable"})
+      Environment:
+        Variables:
+          TABLE_NAME:
+            Ref: Users
+          ORIGIN:
+            Fn::Sub: http://${Balancer.DNSName}
+      LoggingConfig:
+        LogGroup:
+          Ref: ApiLogs
+  Rest:
+    Type: AWS::ApiGateway::RestApi
+    Properties:
+      Name:
+        Fn::Sub: ${AWS::StackName}-users
+      EndpointConfiguration:
+        Types:
+        - REGIONAL
+  UsersPath:
+    Type: AWS::ApiGateway::Resource
+    Properties:
+      RestApiId:
+        Ref: Rest
+      ParentId:
+        Fn::GetAtt:
+        - Rest
+        - RootResourceId
+      PathPart: users
+  Invoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName:
+        Ref: Handler
+      Principal: apigateway.amazonaws.com
+      SourceAccount:
+        Ref: AWS::AccountId
+      SourceArn:
+        Fn::Sub: arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Rest}/dev/*/users
+  UsersPOST:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      HttpMethod: POST
+      ResourceId:
+        Ref: UsersPath
+      RestApiId:
+        Ref: Rest
+      AuthorizationType: AWS_IAM
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri:
+          Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Handler.Arn}/invocations
+  UsersGET:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      HttpMethod: GET
+      ResourceId:
+        Ref: UsersPath
+      RestApiId:
+        Ref: Rest
+      AuthorizationType: AWS_IAM
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri:
+          Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Handler.Arn}/invocations
+  UsersPUT:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      HttpMethod: PUT
+      ResourceId:
+        Ref: UsersPath
+      RestApiId:
+        Ref: Rest
+      AuthorizationType: AWS_IAM
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri:
+          Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Handler.Arn}/invocations
+  UsersDELETE:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      HttpMethod: DELETE
+      ResourceId:
+        Ref: UsersPath
+      RestApiId:
+        Ref: Rest
+      AuthorizationType: AWS_IAM
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri:
+          Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Handler.Arn}/invocations
+  UsersOPTIONS:
+    Type: AWS::ApiGateway::Method
+    Properties:
+      HttpMethod: OPTIONS
+      ResourceId:
+        Ref: UsersPath
+      RestApiId:
+        Ref: Rest
+      AuthorizationType: NONE
+      Integration:
+        Type: AWS_PROXY
+        IntegrationHttpMethod: POST
+        Uri:
+          Fn::Sub: arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Handler.Arn}/invocations
+  Cors4XX:
+    Type: AWS::ApiGateway::GatewayResponse
+    Properties:
+      RestApiId:
+        Ref: Rest
+      ResponseType: DEFAULT_4XX
+      ResponseParameters:
+        gatewayresponse.header.Access-Control-Allow-Origin:
+          Fn::Sub: '''http://${Balancer.DNSName}'''
+  Cors5XX:
+    Type: AWS::ApiGateway::GatewayResponse
+    Properties:
+      RestApiId:
+        Ref: Rest
+      ResponseType: DEFAULT_5XX
+      ResponseParameters:
+        gatewayresponse.header.Access-Control-Allow-Origin:
+          Fn::Sub: '''http://${Balancer.DNSName}'''
+  Snapshotf8241791d9:
+    Type: AWS::ApiGateway::Deployment
+    Properties:
+      RestApiId:
+        Ref: Rest
+    DependsOn:
+    - UsersPOST
+    - UsersGET
+    - UsersPUT
+    - UsersDELETE
+    - UsersOPTIONS
+  Dev:
+    Type: AWS::ApiGateway::Stage
+    Properties:
+      RestApiId:
+        Ref: Rest
+      DeploymentId:
+        Ref: Snapshotf8241791d9
+      StageName: dev
+      MethodSettings:
+      - HttpMethod: '*'
+        ResourcePath: /*
+        ThrottlingBurstLimit: 10
+        ThrottlingRateLimit: 5
+  Alerts:
+    Type: AWS::SNS::Topic
+    Properties: {}
+  Email:
+    Type: AWS::SNS::Subscription
+    Properties:
+      Endpoint:
+        Ref: AlertEmail
+      Protocol: email
+      TopicArn:
+        Ref: Alerts
+    Condition: Notify
+  HighCpu:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      MetricName: CPUUtilization
+      Namespace: AWS/EC2
+      Dimensions:
+      - Name: AutoScalingGroupName
+        Value:
+          Ref: Fleet
+      Period: 60
+      Statistic: Average
+      EvaluationPeriods: 2
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 70
+      TreatMissingData: notBreaching
+      AlarmActions:
+      - Ref: Alerts
+      OKActions:
+      - Ref: Alerts
+  BalancerErrors:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      MetricName: HTTPCode_ELB_5XX_Count
+      Namespace: AWS/ApplicationELB
+      Dimensions:
+      - Name: LoadBalancer
+        Value:
+          Fn::GetAtt:
+          - Balancer
+          - LoadBalancerFullName
+      Period: 60
+      Statistic: Sum
+      EvaluationPeriods: 1
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 0
+      TreatMissingData: notBreaching
+      AlarmActions:
+      - Ref: Alerts
+      OKActions:
+      - Ref: Alerts
+    DependsOn: Fleet
+  TargetErrors:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      MetricName: HTTPCode_Target_5XX_Count
+      Namespace: AWS/ApplicationELB
+      Dimensions:
+      - Name: LoadBalancer
+        Value:
+          Fn::GetAtt:
+          - Balancer
+          - LoadBalancerFullName
+      - Name: TargetGroup
+        Value:
+          Fn::GetAtt:
+          - WebTargets
+          - TargetGroupFullName
+      Period: 60
+      Statistic: Sum
+      EvaluationPeriods: 1
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 0
+      TreatMissingData: notBreaching
+      AlarmActions:
+      - Ref: Alerts
+      OKActions:
+      - Ref: Alerts
+    DependsOn: Fleet
+  ReducedCapacity:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      MetricName: HealthyHostCount
+      Namespace: AWS/ApplicationELB
+      Dimensions:
+      - Name: LoadBalancer
+        Value:
+          Fn::GetAtt:
+          - Balancer
+          - LoadBalancerFullName
+      - Name: TargetGroup
+        Value:
+          Fn::GetAtt:
+          - WebTargets
+          - TargetGroupFullName
+      Period: 60
+      Statistic: Minimum
+      EvaluationPeriods: 2
+      ComparisonOperator: LessThanThreshold
+      Threshold: 2
+      TreatMissingData: breaching
+      AlarmActions:
+      - Ref: Alerts
+      OKActions:
+      - Ref: Alerts
+    DependsOn: Fleet
+Outputs:
+  Web:
+    Value:
+      Fn::Sub: http://${Balancer.DNSName}
+  Api:
+    Value:
+      Fn::Sub: https://${Rest}.execute-api.${AWS::Region}.${AWS::URLSuffix}/dev/users
+  Targets:
+    Value:
+      Ref: WebTargets
+  FleetName:
+    Value:
+      Ref: Fleet
+  Topic:
+    Value:
+      Ref: Alerts
+  CpuAlarm:
+    Value:
+      Ref: HighCpu
+  WebLogs:
+    Value:
+      Ref: AppLogs
+  LambdaLogs:
+    Value:
+      Ref: ApiLogs
+  InvokeArn:
+    Value:
+      Fn::Sub: arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Rest}/dev/*/users
